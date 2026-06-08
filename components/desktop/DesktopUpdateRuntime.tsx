@@ -1,0 +1,220 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { Download, RotateCcw, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFridayStore } from "@/store/friday-store";
+
+type UpdateNoticeKind = "available" | "downloaded" | "downloading" | "error";
+
+interface UpdateNotice {
+  detail?: string;
+  kind: UpdateNoticeKind;
+  message: string;
+  percent?: number;
+}
+
+function activityKindForEvent(event: FridayUpdateEvent) {
+  if (event.type === "update-error") {
+    return "error" as const;
+  }
+
+  if (event.type === "update-downloaded" || event.type === "installing-update") {
+    return "success" as const;
+  }
+
+  if (
+    event.type === "download-progress" ||
+    event.type === "download-started" ||
+    event.type === "update-available"
+  ) {
+    return "warning" as const;
+  }
+
+  return "info" as const;
+}
+
+function notificationForEvent(event: FridayUpdateEvent): UpdateNotice | null {
+  if (event.type === "update-available") {
+    return {
+      detail: event.version ? `Version ${event.version}` : undefined,
+      kind: "available",
+      message: "Boss, a new FRIDAY version is available.",
+    };
+  }
+
+  if (event.type === "download-started" || event.type === "download-progress") {
+    return {
+      detail: event.percent !== undefined ? `${event.percent}% downloaded` : "Downloading in background",
+      kind: "downloading",
+      message: "Downloading FRIDAY update.",
+      percent: event.percent,
+    };
+  }
+
+  if (event.type === "update-downloaded") {
+    return {
+      detail: event.autoInstallInMs
+        ? "Automatic install is armed."
+        : event.version
+          ? `Version ${event.version}`
+          : undefined,
+      kind: "downloaded",
+      message: "Update ready. Restart to install.",
+    };
+  }
+
+  if (event.type === "update-error") {
+    return {
+      detail: event.error,
+      kind: "error",
+      message: event.message || "FRIDAY update failed.",
+    };
+  }
+
+  return null;
+}
+
+export default function DesktopUpdateRuntime() {
+  const addActivityEvent = useFridayStore((state) => state.addActivityEvent);
+  const [notice, setNotice] = useState<UpdateNotice | null>(null);
+  const downloadActivityLogged = useRef(false);
+  const lastProgress = useRef(0);
+
+  const handleEvent = useCallback(
+    (event: FridayUpdateEvent) => {
+      const shouldLogProgress =
+        event.type !== "download-progress" ||
+        !downloadActivityLogged.current ||
+        (event.percent !== undefined && event.percent - lastProgress.current >= 25);
+
+      if (event.type === "download-started") {
+        downloadActivityLogged.current = true;
+      }
+
+      if (event.type === "download-progress" && event.percent !== undefined) {
+        lastProgress.current = event.percent;
+      }
+
+      if (event.type === "update-downloaded" || event.type === "update-error") {
+        downloadActivityLogged.current = false;
+        lastProgress.current = 0;
+      }
+
+      if (event.activity && shouldLogProgress) {
+        addActivityEvent(
+          event.activity,
+          event.percent !== undefined ? `${event.message} ${event.percent}%` : event.message,
+          activityKindForEvent(event),
+        );
+      }
+
+      const nextNotice = notificationForEvent(event);
+
+      if (nextNotice) {
+        setNotice(nextNotice);
+      }
+    },
+    [addActivityEvent],
+  );
+
+  useEffect(() => {
+    if (!window.fridayDesktop?.onUpdateEvent) {
+      return undefined;
+    }
+
+    return window.fridayDesktop.onUpdateEvent(handleEvent);
+  }, [handleEvent]);
+
+  const dismiss = useCallback(async () => {
+    await window.fridayDesktop?.postponeUpdate?.();
+    setNotice(null);
+  }, []);
+
+  const updateNow = useCallback(async () => {
+    if (notice?.kind === "downloaded") {
+      await window.fridayDesktop?.installUpdate?.();
+      return;
+    }
+
+    await window.fridayDesktop?.downloadUpdate?.();
+    setNotice((current) =>
+      current
+        ? {
+            ...current,
+            detail: "Downloading in background",
+            kind: "downloading",
+            message: "Downloading FRIDAY update.",
+          }
+        : current,
+    );
+  }, [notice?.kind]);
+
+  return (
+    <AnimatePresence>
+      {notice ? (
+        <motion.aside
+          className="fixed bottom-4 right-4 z-[100] w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-lg border border-[rgba(232,213,255,0.16)] bg-[rgba(8,6,18,0.92)] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md"
+          initial={{ opacity: 0, scale: 0.96, y: 18 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.96, y: 18 }}
+          role="status"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#f8efe3]">
+                FRIDAY Update
+              </div>
+              <p className="mt-2 text-sm font-semibold leading-snug text-[#e8d5ff]">
+                {notice.message}
+              </p>
+              {notice.detail ? (
+                <p className="mt-1 text-xs font-medium text-[rgba(232,213,255,0.62)]">
+                  {notice.detail}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="electron-no-drag grid size-8 shrink-0 place-items-center rounded-md border border-[rgba(232,213,255,0.12)] text-[rgba(232,213,255,0.7)]"
+              onClick={dismiss}
+              aria-label="Dismiss update notification"
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          {notice.kind === "downloading" ? (
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[rgba(255,255,255,0.08)]">
+              <motion.div
+                className="h-full rounded-full bg-[#34d399]"
+                animate={{ width: `${notice.percent ?? 18}%` }}
+                transition={{ duration: 0.28 }}
+              />
+            </div>
+          ) : null}
+
+          <div className="mt-4 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              className="metal-button electron-no-drag inline-flex h-9 items-center gap-2 rounded-md px-3 text-[10px] font-bold uppercase tracking-[0.18em]"
+              onClick={dismiss}
+            >
+              Later
+            </button>
+            {notice.kind === "available" || notice.kind === "downloaded" ? (
+              <button
+                type="button"
+                className="metal-button electron-no-drag inline-flex h-9 items-center gap-2 rounded-md px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#d9fff2]"
+                onClick={updateNow}
+              >
+                {notice.kind === "downloaded" ? <RotateCcw size={14} /> : <Download size={14} />}
+                {notice.kind === "downloaded" ? "Restart Now" : "Update Now"}
+              </button>
+            ) : null}
+          </div>
+        </motion.aside>
+      ) : null}
+    </AnimatePresence>
+  );
+}

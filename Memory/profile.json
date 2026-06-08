@@ -1,0 +1,16 @@
+{
+  "name": "Deva",
+  "gender": "Male",
+  "personality": {
+    "introvert": true,
+    "curious": true,
+    "likes_experimenting": true,
+    "prefers_direct_answers": true
+  },
+  "interests": [
+    "AI",
+    "Automation",
+    "Business",
+    "App Development"
+  ]
+}

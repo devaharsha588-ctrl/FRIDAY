@@ -1,0 +1,493 @@
+@import "tailwindcss";
+
+:root {
+  --font-cinzel: Georgia, "Times New Roman", serif;
+  --font-rajdhani: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+  --void-black: #060412;
+  --deep-violet: #7c3aed;
+  --electric-lavender: #c084fc;
+  --rose-plasma: #f0abfc;
+  --indigo-glow: #818cf8;
+  --emerald-signal: #34d399;
+  --ice-blue: #60a5fa;
+  --amber-alert: #fbbf24;
+  --text-primary: #e8d5ff;
+  --text-muted: rgba(232, 213, 255, 0.74);
+  --panel: rgba(10, 9, 18, 0.64);
+  --panel-strong: rgba(14, 12, 24, 0.78);
+  --border: rgba(232, 213, 255, 0.14);
+  --border-hot: rgba(240, 171, 252, 0.28);
+  --shadow-violet: rgba(124, 58, 237, 0.26);
+  --shadow-ice: rgba(96, 165, 250, 0.18);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root,
+#__next {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--void-black);
+  color: var(--text-primary);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-rajdhani), "Segoe UI", sans-serif;
+  text-rendering: geometricPrecision;
+}
+
+body > div,
+body > main {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+::selection {
+  background: rgba(192, 132, 252, 0.35);
+}
+
+* {
+  scrollbar-color: rgba(192, 132, 252, 0.4) rgba(255, 255, 255, 0.04);
+  scrollbar-width: thin;
+}
+
+.friday-scrollbar {
+  scrollbar-color: rgba(255, 122, 24, 0.45) rgba(255, 255, 255, 0.035);
+  scrollbar-width: thin;
+}
+
+.friday-scrollbar::-webkit-scrollbar {
+  width: 7px;
+}
+
+.friday-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 999px;
+}
+
+.friday-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 122, 24, 0.45);
+  border-radius: 999px;
+}
+
+.friday-background {
+  background:
+    radial-gradient(ellipse 56% 36% at 50% 0%, rgba(46, 20, 78, 0.62) 0%, transparent 70%),
+    radial-gradient(ellipse 38% 54% at 82% 52%, rgba(13, 38, 58, 0.44) 0%, transparent 72%),
+    radial-gradient(ellipse 42% 46% at 18% 78%, rgba(45, 14, 26, 0.42) 0%, transparent 72%),
+    #060412;
+}
+
+.holographic-floor::before {
+  position: fixed;
+  z-index: 0;
+  inset: auto -20vw -24vh -20vw;
+  height: 58vh;
+  content: "";
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(232, 213, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(232, 213, 255, 0.025) 1px, transparent 1px);
+  background-size: 40px 40px;
+  transform: perspective(700px) rotateX(62deg);
+  transform-origin: center bottom;
+  mask-image: linear-gradient(to top, black 20%, transparent 88%);
+  opacity: 0.72;
+  filter: none;
+}
+
+.hud-panel {
+  position: relative;
+  overflow: hidden;
+  border: 0.5px solid var(--border);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.055), transparent 24%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.012)),
+    var(--panel);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -12px 24px rgba(124, 58, 237, 0.035),
+    0 14px 34px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(5px);
+}
+
+.hud-panel::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent, rgba(232, 213, 255, 0.055), transparent),
+    radial-gradient(circle at 0% 0%, rgba(96, 165, 250, 0.055), transparent 26%);
+  opacity: 0.18;
+}
+
+.metal-button {
+  border: 0.5px solid rgba(192, 132, 252, 0.24);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.018)),
+    rgba(15, 10, 32, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -6px 12px rgba(124, 58, 237, 0.06);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.metal-button:hover {
+  border-color: rgba(240, 171, 252, 0.44);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -8px 14px rgba(124, 58, 237, 0.1);
+}
+
+.metal-button:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 18px rgba(0, 0, 0, 0.25),
+    0 0 12px rgba(192, 132, 252, 0.12);
+}
+
+.electron-drag {
+  -webkit-app-region: drag;
+}
+
+.electron-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.scanline {
+  z-index: 0;
+  background-image: linear-gradient(
+    rgba(255, 255, 255, 0.02) 50%,
+    rgba(0, 0, 0, 0.02) 50%
+  );
+  background-size: 100% 4px;
+  mix-blend-mode: screen;
+}
+
+.friday-reactor-canvas {
+  border-radius: 9999px;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.friday-reactor-canvas canvas {
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important;
+  mix-blend-mode: screen;
+  filter: saturate(1.02) contrast(1.06);
+  -webkit-mask-image: radial-gradient(
+    circle at center,
+    #000 0%,
+    #000 58%,
+    rgba(0, 0, 0, 0.72) 70%,
+    transparent 100%
+  );
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-image: radial-gradient(
+    circle at center,
+    #000 0%,
+    #000 58%,
+    rgba(0, 0, 0, 0.72) 70%,
+    transparent 100%
+  );
+  mask-mode: alpha;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+
+.friday-hud-reactor {
+  --friday-core-accent: #ff7a18;
+  --friday-core-glow: rgba(255, 122, 24, 0.32);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 22px;
+  box-shadow: inset 0 0 24px rgba(255, 122, 24, 0.1);
+}
+
+.friday-hud-reactor::before {
+  position: absolute;
+  inset: 12% 7%;
+  content: "";
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, var(--friday-core-glow), transparent 58%),
+    linear-gradient(90deg, transparent, rgba(255, 122, 24, 0.08), transparent);
+  opacity: 0.72;
+  transform: perspective(620px) rotateX(56deg);
+  filter: blur(8px);
+}
+
+.friday-hud-reactor svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--friday-core-accent);
+  shape-rendering: geometricPrecision;
+}
+
+.friday-reactor-label,
+.friday-reactor-subtitle,
+.friday-reactor-title {
+  fill: var(--friday-core-accent);
+  font-family: var(--font-rajdhani), "Segoe UI", sans-serif;
+  font-weight: 800;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+.friday-reactor-label {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 8px;
+}
+
+.friday-reactor-label.muted,
+.friday-reactor-subtitle.dim {
+  opacity: 0.58;
+}
+
+.friday-reactor-title {
+  fill: #fff7ed;
+  font-size: 19px;
+  letter-spacing: 7px;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.9);
+  stroke-width: 2px;
+}
+
+.friday-reactor-subtitle {
+  font-size: 7px;
+  letter-spacing: 5px;
+}
+
+.friday-center-stack {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.reactor-container {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 100%;
+  height: 320px;
+  min-height: 320px;
+  max-height: 320px;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+}
+
+.reactor-frame {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 760px);
+  height: 100%;
+  overflow: hidden;
+  transform-origin: center center;
+}
+
+.chat-panel {
+  position: relative;
+  z-index: 10;
+  flex: 1;
+  min-height: 0;
+  margin-top: 16px;
+  overflow-y: auto;
+}
+
+.command-dock {
+  z-index: 20;
+  flex-shrink: 0;
+  margin-top: 12px;
+}
+
+.activity-feed-panel {
+  display: flex;
+  height: 100%;
+  max-height: 260px;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.friday-reactor-ring,
+.friday-reactor-scan,
+.friday-reactor-node-orbit,
+.friday-reactor-core-pulse,
+.friday-reactor-core-voice {
+  transform-box: fill-box;
+  transform-origin: 360px 210px;
+}
+
+.friday-reactor-ring {
+  animation: fridayRingBreathe var(--ring-duration, 12s) ease-in-out infinite;
+}
+
+.friday-reactor-ring.is-reverse {
+  animation-direction: reverse;
+}
+
+.friday-reactor-dashed-band {
+  animation: fridayDashFlow var(--ring-duration, 12s) linear infinite;
+}
+
+.friday-reactor-segment {
+  animation: fridaySegmentSignal 1.8s ease-in-out infinite;
+  animation-delay: var(--segment-delay, 0s);
+}
+
+.friday-reactor-scan {
+  animation: fridayReactorOrbit var(--scan-duration, 16s) linear infinite;
+}
+
+.friday-reactor-node-orbit {
+  animation: fridayReactorOrbit var(--node-duration, 10s) linear infinite;
+  animation-delay: var(--node-delay, 0s);
+}
+
+.friday-reactor-node-orbit.is-reverse {
+  animation-direction: reverse;
+}
+
+.friday-reactor-core-pulse {
+  animation: fridayCorePulse var(--core-pulse-duration, 1.8s) ease-in-out infinite;
+}
+
+.friday-reactor-core-voice {
+  animation: fridayVoicePulse 0.58s ease-in-out infinite;
+}
+
+@keyframes fridayDashFlow {
+  to {
+    stroke-dashoffset: 220;
+  }
+}
+
+@keyframes fridayRingBreathe {
+  0%,
+  100% {
+    opacity: 0.86;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fridaySegmentSignal {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fridayReactorOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fridayCorePulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(var(--core-scale, 1.04));
+  }
+}
+
+@keyframes fridayVoicePulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(var(--voice-scale, 1.04));
+  }
+}
+
+@media (max-width: 1199px) {
+  .reactor-frame {
+    transform: scale(0.9);
+  }
+}
+
+@media (max-width: 999px) {
+  .reactor-frame {
+    transform: scale(0.8);
+  }
+}
+
+@media (max-width: 799px) {
+  .friday-reactor-telemetry {
+    display: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .reactor-container {
+    height: 280px;
+    min-height: 280px;
+    max-height: 280px;
+  }
+
+  .reactor-frame {
+    width: min(100%, 620px);
+    transform: scale(0.78);
+  }
+
+  .chat-panel {
+    margin-top: 12px;
+  }
+
+  .command-dock {
+    margin-top: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

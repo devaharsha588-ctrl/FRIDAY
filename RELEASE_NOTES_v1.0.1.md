@@ -14,7 +14,7 @@
 
 ## UI Improvements
 
-- Added in-app update notification actions: Update Now, Later, and Restart Now.
+- Added in-app update notification actions: Update Now, Later, and Install Update Now.
 - Added Activity Feed entries for update lifecycle events.
 - Added update controls to the Settings modal.
 

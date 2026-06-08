@@ -69,10 +69,12 @@ export default function UpdateSettingsPanel() {
 
   const automaticallyInstallUpdates =
     settings?.settings.automaticallyInstallUpdates ?? true;
+  const latestVersion = settings?.latestVersion ?? settings?.status.latestVersion ?? null;
+  const updaterConfigReady = settings?.status.updateConfig.some((config) => config.exists) ?? false;
 
   return (
     <section className="hud-panel rounded-lg p-4">
-      <PanelTitle title="Update System" value={settings?.provider.toUpperCase() ?? "DESKTOP"} />
+      <PanelTitle title="About" value={settings?.provider.toUpperCase() ?? "DESKTOP"} />
       <div className="relative z-10 space-y-4">
         <div className="flex items-center justify-between gap-3 rounded-md border border-[rgba(52,211,153,0.18)] bg-[rgba(52,211,153,0.045)] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
           <div className="flex items-center gap-2">
@@ -97,9 +99,19 @@ export default function UpdateSettingsPanel() {
             <span className="text-[#e8d5ff]">{settings?.currentVersion ?? "web mode"}</span>
           </div>
           <div className="mt-2 flex items-center justify-between gap-3">
+            <span>Latest Version</span>
+            <span className="text-[#e8d5ff]">{latestVersion ?? "Unknown"}</span>
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-3">
             <span>Release Source</span>
             <span className="max-w-[170px] truncate text-right text-[#e8d5ff]">
               {settings?.repository ?? "desktop only"}
+            </span>
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span>Updater Config</span>
+            <span className={updaterConfigReady ? "text-[#34d399]" : "text-[#fb7185]"}>
+              {settings ? (updaterConfigReady ? "FOUND" : "MISSING") : "Unknown"}
             </span>
           </div>
         </div>
@@ -111,7 +123,7 @@ export default function UpdateSettingsPanel() {
           onClick={checkNow}
         >
           <RefreshCw size={14} className={checking ? "animate-spin" : ""} />
-          {checking ? "Checking" : "Check Now"}
+          {checking ? "Checking" : "Check for Updates"}
         </button>
       </div>
     </section>

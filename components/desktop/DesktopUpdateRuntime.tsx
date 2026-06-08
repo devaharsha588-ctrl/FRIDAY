@@ -15,7 +15,7 @@ interface UpdateNotice {
 }
 
 function activityKindForEvent(event: FridayUpdateEvent) {
-  if (event.type === "update-error") {
+  if (event.type === "error") {
     return "error" as const;
   }
 
@@ -34,12 +34,41 @@ function activityKindForEvent(event: FridayUpdateEvent) {
   return "info" as const;
 }
 
+function activityLabelForEvent(event: FridayUpdateEvent) {
+  if (event.activity) {
+    return event.activity;
+  }
+
+  const labels: Record<FridayUpdateEventType, string> = {
+    "checking-for-update": "Checking for updates",
+    "download-progress": "Downloading update",
+    "download-started": "Download started",
+    error: "Update failed",
+    "installing-update": "Installing update",
+    "update-available": "Update available",
+    "update-downloaded": "Update downloaded",
+    "update-not-available": "No update available",
+    "update-settings-changed": "Update settings changed",
+  };
+
+  return labels[event.type];
+}
+
+function detailForEvent(event: FridayUpdateEvent) {
+  const progress = event.percent !== undefined ? ` ${event.percent}%` : "";
+  const error = event.error ? ` Error: ${event.error}` : "";
+
+  return `${event.message}${progress}${error}`.trim();
+}
+
 function notificationForEvent(event: FridayUpdateEvent): UpdateNotice | null {
   if (event.type === "update-available") {
     return {
       detail: event.version ? `Version ${event.version}` : undefined,
       kind: "available",
-      message: "Boss, a new FRIDAY version is available.",
+      message: event.version
+        ? `Boss, FRIDAY v${event.version} is available.`
+        : "Boss, a new FRIDAY version is available.",
     };
   }
 
@@ -60,11 +89,11 @@ function notificationForEvent(event: FridayUpdateEvent): UpdateNotice | null {
           ? `Version ${event.version}`
           : undefined,
       kind: "downloaded",
-      message: "Update ready. Restart to install.",
+      message: "Restart now to install.",
     };
   }
 
-  if (event.type === "update-error") {
+  if (event.type === "error") {
     return {
       detail: event.error,
       kind: "error",
@@ -78,36 +107,18 @@ function notificationForEvent(event: FridayUpdateEvent): UpdateNotice | null {
 export default function DesktopUpdateRuntime() {
   const addActivityEvent = useFridayStore((state) => state.addActivityEvent);
   const [notice, setNotice] = useState<UpdateNotice | null>(null);
-  const downloadActivityLogged = useRef(false);
-  const lastProgress = useRef(0);
+  const seenEvents = useRef(new Set<string>());
 
   const handleEvent = useCallback(
     (event: FridayUpdateEvent) => {
-      const shouldLogProgress =
-        event.type !== "download-progress" ||
-        !downloadActivityLogged.current ||
-        (event.percent !== undefined && event.percent - lastProgress.current >= 25);
+      const key = event.id ?? `${event.type}-${event.checkedAt}-${event.percent ?? ""}-${event.version ?? ""}`;
 
-      if (event.type === "download-started") {
-        downloadActivityLogged.current = true;
+      if (seenEvents.current.has(key)) {
+        return;
       }
 
-      if (event.type === "download-progress" && event.percent !== undefined) {
-        lastProgress.current = event.percent;
-      }
-
-      if (event.type === "update-downloaded" || event.type === "update-error") {
-        downloadActivityLogged.current = false;
-        lastProgress.current = 0;
-      }
-
-      if (event.activity && shouldLogProgress) {
-        addActivityEvent(
-          event.activity,
-          event.percent !== undefined ? `${event.message} ${event.percent}%` : event.message,
-          activityKindForEvent(event),
-        );
-      }
+      seenEvents.current.add(key);
+      addActivityEvent(activityLabelForEvent(event), detailForEvent(event), activityKindForEvent(event));
 
       const nextNotice = notificationForEvent(event);
 
@@ -119,11 +130,18 @@ export default function DesktopUpdateRuntime() {
   );
 
   useEffect(() => {
-    if (!window.fridayDesktop?.onUpdateEvent) {
+    const desktop = window.fridayDesktop;
+
+    if (!desktop?.onUpdateEvent) {
       return undefined;
     }
 
-    return window.fridayDesktop.onUpdateEvent(handleEvent);
+    void desktop.getUpdateSettings?.().then((settings) => {
+      const events = settings?.status.events ?? [];
+      events.slice().reverse().forEach(handleEvent);
+    });
+
+    return desktop.onUpdateEvent(handleEvent);
   }, [handleEvent]);
 
   const dismiss = useCallback(async () => {
@@ -209,7 +227,7 @@ export default function DesktopUpdateRuntime() {
                 onClick={updateNow}
               >
                 {notice.kind === "downloaded" ? <RotateCcw size={14} /> : <Download size={14} />}
-                {notice.kind === "downloaded" ? "Restart Now" : "Update Now"}
+                {notice.kind === "downloaded" ? "Install Update Now" : "Update Now"}
               </button>
             ) : null}
           </div>

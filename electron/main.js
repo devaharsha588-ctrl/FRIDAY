@@ -25,8 +25,12 @@ let tray = null;
 let nextServer = null;
 let startupUpdateCheckStarted = false;
 let updateInstallTimer = null;
+let updateEventSequence = 0;
+let updateEvents = [];
 let updateStatus = {
   downloaded: false,
+  latestVersion: null,
+  lastEvent: null,
   downloading: false,
   updateInfo: null,
 };
@@ -42,6 +46,13 @@ const DEFAULT_UPDATE_SETTINGS = {
 };
 
 const UPDATE_INSTALL_DELAY_MS = 10_000;
+const UPDATE_EVENT_HISTORY_LIMIT = 100;
+const UPDATE_REPOSITORY = {
+  owner: "devaharsha588-ctrl",
+  repo: "FRIDAY",
+};
+const UPDATE_REPOSITORY_LABEL = `${UPDATE_REPOSITORY.owner}/${UPDATE_REPOSITORY.repo}`;
+const UPDATE_RELEASES_URL = `https://github.com/${UPDATE_REPOSITORY_LABEL}/releases`;
 
 const allowedHosts = new Set([
   "chat.deepseek.com",
@@ -299,12 +310,7 @@ function createWindow() {
     }, 600);
   });
   mainWindow.webContents.once("did-finish-load", () => {
-    if (app.isPackaged && !startupUpdateCheckStarted) {
-      startupUpdateCheckStarted = true;
-      setTimeout(() => {
-        void checkForFridayUpdates("startup");
-      }, 1500);
-    }
+    scheduleStartupUpdateCheck();
   });
 
   mainWindow.on("close", (event) => {
@@ -359,14 +365,40 @@ function updateEventPayload(type, payload = {}) {
   return {
     ...payload,
     checkedAt: new Date().toISOString(),
+    id: `update-${Date.now()}-${++updateEventSequence}`,
     type,
   };
 }
 
+function updateVersionFromPayload(payload = {}) {
+  if (typeof payload.version === "string" && payload.version.trim()) {
+    return payload.version;
+  }
+
+  if (payload.info && typeof payload.info === "object" && typeof payload.info.version === "string") {
+    return payload.info.version;
+  }
+
+  return null;
+}
+
+function storeUpdateEvent(event) {
+  const latestVersion = updateVersionFromPayload(event);
+
+  updateStatus = {
+    ...updateStatus,
+    lastEvent: event,
+    latestVersion: latestVersion || updateStatus.latestVersion,
+  };
+  updateEvents = [event, ...updateEvents].slice(0, UPDATE_EVENT_HISTORY_LIMIT);
+}
+
 function sendUpdateEvent(type, payload = {}) {
   const event = updateEventPayload(type, payload);
+  const logger = type === "error" ? console.error : console.info;
 
-  console.info("[FRIDAY Update]", event);
+  storeUpdateEvent(event);
+  logger("[FRIDAY Update]", event);
 
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send("friday:update-event", event);
@@ -375,28 +407,60 @@ function sendUpdateEvent(type, payload = {}) {
   return event;
 }
 
-function safeUpdateMessage(error) {
-  const message = error instanceof Error ? error.message : String(error || "Update check failed.");
+function updateErrorMessage(error) {
+  return error instanceof Error ? error.message : String(error || "Update check failed.");
+}
 
-  if (/ENOTFOUND|ERR_INTERNET_DISCONNECTED|ECONNREFUSED|EAI_AGAIN|network|internet/i.test(message)) {
-    return "No internet connection. FRIDAY will check again later.";
-  }
+function updateErrorStack(error) {
+  return error instanceof Error ? error.stack || error.message : String(error || "Update check failed.");
+}
 
-  if (/404|github|release|latest\.yml|provider/i.test(message)) {
-    return "GitHub Releases is unavailable or no FRIDAY release metadata was found.";
-  }
+function updateConfigCandidates() {
+  const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, "app-update.yml") : "",
+    process.execPath ? path.join(path.dirname(process.execPath), "resources", "app-update.yml") : "",
+    path.join(app.getAppPath(), "app-update.yml"),
+    path.resolve(app.getAppPath(), "..", "app-update.yml"),
+  ].filter(Boolean);
 
-  return message;
+  return [...new Set(candidates)];
+}
+
+function updateConfigDiagnostics() {
+  return updateConfigCandidates().map((candidate) => {
+    const exists = fs.existsSync(candidate);
+    let preview = "";
+
+    if (exists) {
+      try {
+        preview = fs.readFileSync(candidate, "utf8").slice(0, 500);
+      } catch (error) {
+        preview = `Unreadable: ${updateErrorMessage(error)}`;
+      }
+    }
+
+    return {
+      exists,
+      path: candidate,
+      preview,
+    };
+  });
 }
 
 function updateSettingsResponse() {
   return {
     available: app.isPackaged,
     currentVersion: app.getVersion(),
+    latestVersion: updateStatus.latestVersion || null,
     provider: "github",
-    repository: "devaharsha588-ctrl/FRIDAY",
+    releaseUrl: `${UPDATE_RELEASES_URL}/latest`,
+    repository: UPDATE_REPOSITORY_LABEL,
     settings: loadUpdateSettings(),
-    status: updateStatus,
+    status: {
+      ...updateStatus,
+      events: updateEvents,
+      updateConfig: updateConfigDiagnostics(),
+    },
   };
 }
 
@@ -491,10 +555,11 @@ async function downloadFridayUpdate() {
       ...updateStatus,
       downloading: false,
     };
-    const message = safeUpdateMessage(error);
-    sendUpdateEvent("update-error", {
+    const message = updateErrorMessage(error);
+    sendUpdateEvent("error", {
       activity: "Failed download",
       error: message,
+      stack: updateErrorStack(error),
       message,
     });
 
@@ -514,6 +579,12 @@ async function checkForFridayUpdates(trigger = "startup") {
   }
 
   try {
+    console.info("[FRIDAY Update]", {
+      repository: UPDATE_REPOSITORY_LABEL,
+      status: "checkForUpdates requested",
+      trigger,
+      updateConfig: updateConfigDiagnostics(),
+    });
     await autoUpdater.checkForUpdates();
 
     return {
@@ -521,10 +592,11 @@ async function checkForFridayUpdates(trigger = "startup") {
       success: true,
     };
   } catch (error) {
-    const message = safeUpdateMessage(error);
-    sendUpdateEvent("update-error", {
+    const message = updateErrorMessage(error);
+    sendUpdateEvent("error", {
       activity: "Update check failed",
       error: message,
+      stack: updateErrorStack(error),
       message,
       trigger,
     });
@@ -558,11 +630,13 @@ function configureAutoUpdater() {
     updateStatus = {
       downloaded: false,
       downloading: false,
+      latestVersion: info.version || updateStatus.latestVersion,
+      lastEvent: updateStatus.lastEvent,
       updateInfo: info,
     };
     sendUpdateEvent("update-available", {
       activity: "Update available",
-      message: "Boss, a new FRIDAY version is available.",
+      message: `Boss, FRIDAY v${info.version} is available.`,
       version: info.version,
     });
 
@@ -575,6 +649,8 @@ function configureAutoUpdater() {
     updateStatus = {
       downloaded: false,
       downloading: false,
+      latestVersion: info.version || updateStatus.latestVersion,
+      lastEvent: updateStatus.lastEvent,
       updateInfo: info,
     };
     sendUpdateEvent("update-not-available", {
@@ -602,12 +678,14 @@ function configureAutoUpdater() {
     updateStatus = {
       downloaded: true,
       downloading: false,
+      latestVersion: info.version || updateStatus.latestVersion,
+      lastEvent: updateStatus.lastEvent,
       updateInfo: info,
     };
     sendUpdateEvent("update-downloaded", {
       activity: "Update downloaded",
       autoInstallInMs: loadUpdateSettings().automaticallyInstallUpdates ? UPDATE_INSTALL_DELAY_MS : null,
-      message: "Update ready. Restart to install.",
+      message: "Restart now to install.",
       version: info.version,
     });
     scheduleAutomaticUpdateInstall();
@@ -618,13 +696,25 @@ function configureAutoUpdater() {
       ...updateStatus,
       downloading: false,
     };
-    const message = safeUpdateMessage(error);
-    sendUpdateEvent("update-error", {
+    const message = updateErrorMessage(error);
+    sendUpdateEvent("error", {
       activity: "Update failed",
       error: message,
+      stack: updateErrorStack(error),
       message,
     });
   });
+}
+
+function scheduleStartupUpdateCheck() {
+  if (!app.isPackaged || startupUpdateCheckStarted) {
+    return;
+  }
+
+  startupUpdateCheckStarted = true;
+  setTimeout(() => {
+    void checkForFridayUpdates("startup");
+  }, 1500);
 }
 
 function registerWindowControls() {
@@ -930,6 +1020,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   registerWindowControls();
+  scheduleStartupUpdateCheck();
 
   globalShortcut.register("CommandOrControl+Shift+F", toggleWindow);
 

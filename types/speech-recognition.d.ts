@@ -70,10 +70,10 @@ type FridayUpdateEventType =
   | "checking-for-update"
   | "download-progress"
   | "download-started"
+  | "error"
   | "installing-update"
   | "update-available"
   | "update-downloaded"
-  | "update-error"
   | "update-not-available"
   | "update-settings-changed";
 
@@ -83,8 +83,10 @@ interface FridayUpdateEvent {
   automaticallyInstallUpdates?: boolean;
   checkedAt: string;
   error?: string;
+  id?: string;
   message: string;
   percent?: number;
+  stack?: string;
   total?: number;
   transferred?: number;
   trigger?: "manual" | "startup";
@@ -95,7 +97,9 @@ interface FridayUpdateEvent {
 interface FridayUpdateSettings {
   available: boolean;
   currentVersion: string;
+  latestVersion: string | null;
   provider: "github";
+  releaseUrl: string;
   repository: string;
   settings: {
     automaticallyInstallUpdates: boolean;
@@ -103,6 +107,14 @@ interface FridayUpdateSettings {
   status: {
     downloaded: boolean;
     downloading: boolean;
+    events: FridayUpdateEvent[];
+    lastEvent: FridayUpdateEvent | null;
+    latestVersion: string | null;
+    updateConfig: Array<{
+      exists: boolean;
+      path: string;
+      preview: string;
+    }>;
     updateInfo: unknown;
   };
 }
